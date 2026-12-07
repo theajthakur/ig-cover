@@ -19,13 +19,13 @@ No npm packages, no API keys, no AI images. Needs **Node 22+** and **Google Chro
 ## Install
 
 ```bash
-git clone <this repo> ~/.claude/skills/ig-cover
+git clone https://github.com/theajthakur/ig-cover.git ~/.claude/skills/ig-cover
 ```
 
 On Windows (PowerShell):
 
 ```powershell
-git clone <this repo> "$HOME\.claude\skills\ig-cover"
+git clone https://github.com/theajthakur/ig-cover.git "$HOME\.claude\skills\ig-cover"
 ```
 
 Claude Code picks the skill up in new sessions. Ask for "a Reel cover for this video", "a thumbnail", or
