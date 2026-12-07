@@ -90,14 +90,17 @@ function loadBrand(ref) {
   const url = (p) => (/^(https?|data|file):/.test(p) ? p : pathToFileURL(path.resolve(dir, p)).href);
   const vars = [];
   const c = b.colors || {};
-  for (const [k, v] of Object.entries({ bg: c.bg, ink: c.ink, accent: c.accent, 'accent-2': c.accent2, muted: c.muted })) if (v) vars.push(`--${k}:${v}`);
+  for (const [k, v] of Object.entries({ bg: c.bg, ink: c.ink, accent: c.accent, 'accent-2': c.accent2, muted: c.muted, stroke: c.stroke || (c.bg && c.ink ? c.bg : null) })) if (v) vars.push(`--${k}:${v}`);
   const f = b.fonts || {};
   const faces = (f.files || []).map((x) => `@font-face{font-family:"${x.family}";src:url("${url(x.src)}");font-weight:${x.weight || 'normal'};font-style:${x.style || 'normal'};font-display:block}`);
   const stack = (first) => `"${first}", var(--font-fallback)`;
   if (f.display) vars.push(`--font-display:${stack(f.display)}`);
   if (f.body) vars.push(`--font-body:${stack(f.body)}`);
   const css = `${faces.join('\n')}\n:root{--font-fallback:"Arial Black",Arial,"Noto Sans Devanagari","Nirmala UI","Kohinoor Devanagari","Mangal",sans-serif;${vars.join(';')}}`;
-  const assets = Object.fromEntries(Object.entries(b.assets || {}).map(([k, v]) => [k, url(v)]));
+  const assets = Object.fromEntries(Object.entries(b.assets || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => {
+    if (!/^(https?|data):/.test(v) && !fs.existsSync(path.resolve(dir, v))) console.log(`  WARN brand asset "${k}" not found: ${path.resolve(dir, v)}`);
+    return [k, url(v)];
+  }));
   return { ...b, css, assets, file };
 }
 

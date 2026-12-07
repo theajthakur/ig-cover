@@ -1,0 +1,23 @@
+{
+  "_help": "Copy to ~/.claude/ig-cover/brands/<name>.json and edit. Paths are relative to the brand file. Every key is optional.",
+  "name": "Example Brand",
+  "handle": "@yourhandle",
+  "language": "en",
+  "colors": {
+    "bg": "#101418",
+    "ink": "#ffffff",
+    "accent": "#ffd400",
+    "accent2": "#ff4d4d",
+    "muted": "#8a94a6"
+  },
+  "fonts": {
+    "_help": "display = titles, body = small text. Name an installed font, or add files to load one (ttf/otf/woff2).",
+    "display": "Arial Black",
+    "body": "Arial",
+    "files": []
+  },
+  "assets": {
+    "_help": "Images the cover can use with <img data-brand-src=\"mascot\">. Remove this block if you have none."
+  },
+  "notes": "Style notes for whoever designs the covers: mood, what to always do, what to never do."
+}
