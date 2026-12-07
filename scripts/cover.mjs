@@ -147,99 +147,151 @@ async function shot(B, fmt, { type = 'png', quality = 92, w = fmt.w, h = fmt.h }
   return Buffer.from(r.data, 'base64');
 }
 
-// ---------- the checks (run inside the page) ----------
+// ---------- the checks ----------
+// Phase 1, inside the page: structure, words, font sizes, clipping, failed fonts/images. Tags each data-role element.
 const QA = (fmt) => `(async () => {
   const F = ${JSON.stringify(fmt)};
   const out = { fail: [], warn: [], info: [], els: [] };
-  const inside = (b, z) => b.x >= z.x - 1 && b.y >= z.y - 1 && b.x + b.w <= z.x + z.w + 1 && b.y + b.h <= z.y + z.h + 1;
-  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  // the painted box of an element: its text, its graphics, and any descendant that paints a background or border.
-  // An empty layout box (a full-width <h1> around short text) does not count.
-  const box = (el) => {
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    const add = (r) => { if (r.width < 1 || r.height < 1) return; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); };
-    for (const e of [el, ...el.querySelectorAll('*')]) {
-      const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) continue;
-      const graphic = e instanceof SVGElement || /^(IMG|CANVAS|VIDEO|PICTURE)$/.test(e.tagName);
-      const paints = s.backgroundImage !== 'none' || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) > 0 || s.boxShadow !== 'none';
-      if (graphic && e.tagName.toLowerCase() === 'svg' || graphic && !(e instanceof SVGElement) || paints) add(e.getBoundingClientRect());
-      for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) add(q); }
-    }
-    return x1 < x0 ? null : { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
-  };
+  const U = (a, r) => r.width < 1 || r.height < 1 ? a : !a ? { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom } : { x0: Math.min(a.x0, r.left), y0: Math.min(a.y0, r.top), x1: Math.max(a.x1, r.right), y1: Math.max(a.y1, r.bottom) };
+  const B = (a) => a && { x: Math.round(a.x0), y: Math.round(a.y0), w: Math.round(a.x1 - a.x0), h: Math.round(a.y1 - a.y0) };
   const roles = [...document.querySelectorAll('[data-role]')];
   const titles = roles.filter(e => e.dataset.role === 'title');
-  if (!titles.length) out.warn.push('no element has data-role="title": a cover without a title only works for an image that explains itself');
+  if (!titles.length) out.warn.push('no element has data-role="title": a cover without a title only works when the image explains itself');
   if (!roles.some(e => e.dataset.role === 'subject')) out.warn.push('no element has data-role="subject": mark the main drawing so its position is checked');
-
-  // words in the title(s), all of them together: what the eye has to read in one glance
   const words = titles.map(t => t.innerText.trim()).join(' ').split(/\\s+/).filter(w => /[\\p{L}\\p{N}]/u.test(w));
   out.info.push('title: "' + titles.map(t => t.innerText.replace(/\\s+/g, ' ').trim()).join(' / ') + '" (' + words.length + ' words)');
   if (words.length > 6) out.fail.push('title has ' + words.length + ' words; 6 at most, 3-5 is better. It has to read in one glance at thumbnail size');
   else if (words.length === 6) out.warn.push('title has 6 words; 3-5 reads faster');
-
-  for (const el of roles) {
+  roles.forEach((el, i) => {
+    el.dataset.igcI = i;
     const role = el.dataset.role, name = role + (el.id ? '#' + el.id : '');
-    const b = box(el); if (!b) { out.warn.push(name + ' is not visible'); continue; }
-    const s = getComputedStyle(el);
-    const rec = { role, name, box: b };
-    if (!inside(b, F.key)) out.fail.push(name + ' leaves the safe zone (' + JSON.stringify(b) + ' vs key ' + JSON.stringify(F.key) + '): it will be cut off in ' + (F.crops.map(c => c.name).join(' / ') || 'the frame'));
-    for (const a of F.avoid) if (overlap(b, a) > 0) out.fail.push(name + ' sits under the ' + a.name + ' overlay');
-    if (role === 'title' || role === 'badge') {
-      // text that is clipped or wraps out of its box
-      for (const t of [el, ...el.querySelectorAll('*')]) {
-        if (t.scrollWidth > t.clientWidth + 2 && getComputedStyle(t).overflow !== 'visible') out.fail.push(name + ' text is clipped horizontally');
+    const text = role === 'title' || role === 'badge';
+    // layout box: text line boxes + anything that paints; paint box: only the parts that paint a background/border/graphic
+    let lay = null, paint = null, fs = 0;
+    for (const e of [el, ...el.querySelectorAll('*')]) {
+      const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) continue;
+      const graphic = e.tagName.toLowerCase() === 'svg' || /^(IMG|CANVAS|VIDEO)$/.test(e.tagName);
+      const paints = s.backgroundImage !== 'none' || !/rgba\\(0, 0, 0, 0\\)|transparent/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) > 0;
+      if (graphic || paints) { const r = e.getBoundingClientRect(); lay = U(lay, r); paint = U(paint, r); }
+      for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
+        const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) lay = U(lay, q);
+        fs = Math.max(fs, parseFloat(s.fontSize));
       }
-      let fs = 0; for (const t of [el, ...el.querySelectorAll('*')]) if (t.childNodes && [...t.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) fs = Math.max(fs, parseFloat(getComputedStyle(t).fontSize));
+    }
+    if (!lay) { out.warn.push(name + ' is not visible'); return; }
+    const s = getComputedStyle(el);
+    const rec = { i, role, name, text, layout: B(lay), paint: B(paint) };
+    if (text) {
+      for (const t of [el, ...el.querySelectorAll('*')]) if (t.scrollWidth > t.clientWidth + 2 && getComputedStyle(t).overflow !== 'visible') out.fail.push(name + ' text is clipped horizontally');
       rec.fontSize = fs;
+      // lines actually drawn vs lines asked for with <br>: an unplanned wrap breaks the design
+      const tops = []; rec.frags = [];
+      for (const t of [el, ...el.querySelectorAll('*')]) for (const n of t.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
+        const r = document.createRange(); r.selectNodeContents(n);
+        for (const q of r.getClientRects()) {
+          if (!tops.some(v => Math.abs(v - q.top) < fs * 0.3)) tops.push(q.top);
+          if (q.width > 4 && q.height > 4) rec.frags.push({ x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) });
+        }
+      }
+      const want = el.querySelectorAll('br').length + 1;
+      if (tops.length > want) out.warn.push(name + ' wraps onto ' + tops.length + ' lines but asks for ' + want + ': shorten it, shrink the font, or add white-space: nowrap');
       if (role === 'title' && fs < F.minTitle) out.fail.push(name + ' font is ' + fs + 'px; at least ' + F.minTitle + 'px so it reads on the profile grid');
-      // longest line must not run edge to edge
-      if (b.w > F.key.w - 4 && role === 'title') out.warn.push(name + ' runs the full width of the safe zone; leave some air');
-      rec.color = s.color; rec.stroke = s.webkitTextStrokeWidth && parseFloat(s.webkitTextStrokeWidth) >= 3 ? s.webkitTextStrokeColor : null;
+      rec.color = s.color; rec.stroke = parseFloat(s.webkitTextStrokeWidth) >= 3 ? s.webkitTextStrokeColor : null;
       rec.shadow = s.textShadow !== 'none'; rec.clipText = s.webkitBackgroundClip === 'text' || s.backgroundClip === 'text';
     }
     out.els.push(rec);
-  }
-  // key elements stacked on top of each other
-  for (let i = 0; i < out.els.length; i++) for (let j = i + 1; j < out.els.length; j++) {
-    const a = out.els[i], b = out.els[j]; if (a.role === 'decor' || b.role === 'decor') continue;
-    const o = overlap(a.box, b.box), m = Math.min(a.box.w * a.box.h, b.box.w * b.box.h);
-    if (m && o / m > 0.2 && ((a.role === 'title') !== (b.role === 'title'))) out.warn.push(a.name + ' and ' + b.name + ' overlap ' + Math.round(100 * o / m) + '%: check the title still reads');
-  }
-  // fonts and images that did not load
+  });
   for (const f of document.fonts) if (f.status === 'error') out.fail.push('font failed to load: ' + f.family);
   for (const im of document.images) if (!im.naturalWidth) out.fail.push('image failed to load: ' + (im.getAttribute('src') || '(no src)').slice(0, 120));
-  // anything painted outside the canvas is wasted (and a sign of a layout bug)
   if (document.documentElement.scrollWidth > F.w + 1 || document.documentElement.scrollHeight > F.h + 1) out.warn.push('content is larger than the ' + F.w + 'x' + F.h + ' canvas and gets cut');
   return out;
 })()`;
 
-// contrast: screenshot with the text hidden, then measure the pixels behind each text box in the page itself
-const CONTRAST = (dataUrl, els) => `(async () => {
-  const els = ${JSON.stringify(els)};
-  const im = new Image(); im.src = ${JSON.stringify(dataUrl)}; await im.decode();
-  const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
-  const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0);
-  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-  const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const rgb = s => (s.match(/[\\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-  const res = [];
-  for (const e of els) {
-    if (!(e.role === 'title' || e.role === 'badge') || e.clipText) continue;
-    const b = e.box, d = c.getImageData(Math.max(0, b.x), Math.max(0, b.y), Math.max(1, Math.min(b.w, cv.width - b.x)), Math.max(1, Math.min(b.h, cv.height - b.y))).data;
-    // judge against the worst part of the background, not the average: sample a grid and keep the 10% closest to the text colour
-    const fill = rgb(e.color), samples = [];
-    for (let i = 0; i < d.length; i += 4 * 37) samples.push([d[i], d[i + 1], d[i + 2]]);
-    samples.sort((p, q) => ratio(fill, p) - ratio(fill, q));
-    const worst = samples.slice(0, Math.max(1, Math.floor(samples.length * 0.1)));
+// Phase 2, pixels: what an element really paints = the pixels that change when it is hidden.
+// For text, the pixels behind the glyphs (in the "hidden" shot) are what the contrast is measured against.
+const ANALYZE = (full, bare, region, el) => `(async () => {
+  const load = async (u) => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x; };
+  const R = ${JSON.stringify(region)}, E = ${JSON.stringify(el)};
+  const a = (await load(${JSON.stringify(full)})).getImageData(R.x, R.y, R.w, R.h).data;
+  const b = (await load(${JSON.stringify(bare)})).getImageData(R.x, R.y, R.w, R.h).data;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; const bg = [];
+  const changed = new Uint8Array(R.w * R.h);
+  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+    const i = (y * R.w + x) * 4;
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 40) {
+      changed[y * R.w + x] = 1;
+      if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y;
+      if (((x * 7 + y * 13) % 11) === 0) bg.push([b[i], b[i + 1], b[i + 2]]);
+    }
+  }
+  const res = { ink: x1 < 0 ? null : { x: R.x + x0, y: R.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, covered: 0 };
+  // a line of text that paints (almost) nothing is covered by something drawn on top of it
+  for (const f of E.frags || []) {
+    let n = 0, tot = 0;
+    // only the middle band of the line: neighbouring lines bleed into the top and bottom of its box
+    for (let y = Math.max(0, f.y - R.y + Math.round(f.h * 0.35)); y < Math.min(R.h, f.y - R.y + Math.round(f.h * 0.7)); y++) for (let x = Math.max(0, f.x - R.x); x < Math.min(R.w, f.x - R.x + f.w); x++) { tot++; n += changed[y * R.w + x]; }
+    if (tot && n / tot < 0.04) res.covered++;
+  }
+  if (E.text && !E.clipText && bg.length) {
+    const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    const ratio = (p, q) => { const x = L(p), y = L(q); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const rgb = s => (s.match(/[\\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+    // the worst 10% of what is behind the letters decides, not the average
+    const fill = rgb(E.color), st = E.stroke && rgb(E.stroke);
+    const score = p => Math.max(ratio(fill, p), st ? ratio(st, p) : 0);
+    bg.sort((p, q) => score(p) - score(q));
+    const worst = bg.slice(0, Math.max(1, Math.floor(bg.length * 0.1)));
     const avg = [0, 1, 2].map(k => worst.reduce((s, p) => s + p[k], 0) / worst.length);
-    let cr = ratio(fill, avg), via = 'fill';
-    if (e.stroke) { const sr = ratio(rgb(e.stroke), avg); if (sr > cr) { cr = sr; via = 'outline'; } }
-    res.push({ name: e.name, ratio: Math.round(cr * 10) / 10, via, shadow: e.shadow });
+    const f = ratio(fill, avg), s = st ? ratio(st, avg) : 0;
+    res.contrast = Math.round(Math.max(f, s) * 10) / 10; res.via = s > f ? 'outline' : 'fill';
   }
   return res;
 })()`;
+
+const inside = (b, z) => b.x >= z.x - 1 && b.y >= z.y - 1 && b.x + b.w <= z.x + z.w + 1 && b.y + b.h <= z.y + z.h + 1;
+const overlapArea = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const union = (a, b) => !a ? b : !b ? a : (() => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; })();
+const clampTo = (b, fmt, pad) => { const x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad); return { x, y, w: Math.min(fmt.w, b.x + b.w + pad) - x, h: Math.min(fmt.h, b.y + b.h + pad) - y }; };
+
+async function runChecks(B, fmt) {
+  const qa = await B.ev(QA(fmt));
+  const full = 'data:image/png;base64,' + (await shot(B, fmt)).toString('base64');
+  for (const e of qa.els) {
+    const sel = `[data-igc-i="${e.i}"]`;
+    const css = e.text
+      ? `${sel}, ${sel} * { color: transparent !important; -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important; text-shadow: none !important }`
+      : `${sel} { visibility: hidden !important }`;
+    await B.ev(`(() => { const s = document.createElement('style'); s.id = 'igc-hide'; s.textContent = ${JSON.stringify(css)}; document.head.append(s); return true; })()`);
+    await B.ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+    const bare = 'data:image/png;base64,' + (await shot(B, fmt)).toString('base64');
+    await B.ev(`(document.getElementById('igc-hide').remove(), true)`);
+    const r = await B.ev(ANALYZE(full, bare, clampTo(e.layout, fmt, 60), e));
+    e.box = e.text ? union(r.ink, e.paint) || e.layout : r.ink || e.layout;
+    if (r.covered) qa.fail.push(`${e.name}: ${r.covered} of ${e.frags.length} text line(s) are hidden behind something drawn on top. Move the text or give it a higher z-index`);
+    if (r.contrast != null) {
+      if (r.contrast < 3) (e.shadow ? qa.warn : qa.fail).push(`${e.name} contrast is ${r.contrast}:1 against what is behind the letters (${r.via}); needs 3:1 or more${e.shadow ? ' (it has a shadow, so check by eye)' : '. Add an outline (.stroke), a pill behind it, or move it to a calmer area'}`);
+      else qa.info.push(`${e.name} contrast ${r.contrast}:1 (${r.via})`);
+    }
+  }
+  const where = fmt.crops.map((c) => c.name).join(' / ') || 'the frame';
+  for (const e of qa.els) {
+    if (!inside(e.box, fmt.key)) qa.fail.push(`${e.name} leaves the safe zone (x ${e.box.x}-${e.box.x + e.box.w}, y ${e.box.y}-${e.box.y + e.box.h}; safe is x ${fmt.key.x}-${fmt.key.x + fmt.key.w}, y ${fmt.key.y}-${fmt.key.y + fmt.key.h}): it gets cut in ${where}`);
+    for (const a of fmt.avoid) if (overlapArea(e.box, a) > 0) qa.fail.push(`${e.name} sits under YouTube's ${a.name}`);
+    if (e.role === 'title' && e.box.w > fmt.key.w - 8) qa.warn.push(`${e.name} runs the full width of the safe zone; leave some air`);
+  }
+  for (let i = 0; i < qa.els.length; i++) for (let j = i + 1; j < qa.els.length; j++) {
+    const a = qa.els[i], b = qa.els[j];
+    const o = overlapArea(a.box, b.box), m = Math.min(a.box.w * a.box.h, b.box.w * b.box.h);
+    if (!m) continue;
+    // two pieces of text running into each other is always a bug; text over the drawing is sometimes a choice
+    if (a.text && b.text && !a.paint && !b.paint && o / m > 0.03) qa.fail.push(`${a.name} and ${b.name} collide (${Math.round(100 * o / m)}% overlap): move them apart or shrink one`);
+    else if ((a.role === 'title') !== (b.role === 'title') && o / m > 0.15) qa.warn.push(`${a.name} and ${b.name} overlap ${Math.round(100 * o / m)}%: check the title still reads`);
+  }
+  for (const e of B.errors) qa.fail.push('page error: ' + e);
+  return qa;
+}
+
 
 const guidesHtml = (fmt) => `<div class="igc-guides">${[
   ...fmt.crops.map((c) => `<div class="crop" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px"><span>${c.name}</span></div>`),
@@ -328,18 +380,7 @@ async function render(file, o, checkOnly) {
     await B.ev(settle);
     await sleep(100);
 
-    const qa = await B.ev(QA(fmt));
-    // contrast pass: hide only the text paint, keep pills and backgrounds
-    await B.ev(`(() => { const s = document.createElement('style'); s.id = 'igc-hide'; s.textContent = '[data-role=title], [data-role=title] *, [data-role=badge], [data-role=badge] * { color: transparent !important; -webkit-text-stroke-color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important }'; document.head.append(s); return true; })()`);
-    await sleep(50);
-    const bare = await shot(B, fmt);
-    await B.ev(`(document.getElementById('igc-hide').remove(), true)`);
-    const contrast = await B.ev(CONTRAST('data:image/png;base64,' + bare.toString('base64'), qa.els));
-    for (const c of contrast) {
-      if (c.ratio < 3) (c.shadow ? qa.warn : qa.fail).push(`${c.name} contrast is ${c.ratio}:1 against what is behind it (${c.via}); needs 3:1 or more${c.shadow ? ' (has a shadow, so check by eye)' : ', add an outline (.stroke), a pill behind it, or a darker/lighter area'}`);
-      else qa.info.push(`${c.name} contrast ${c.ratio}:1 (${c.via})`);
-    }
-    for (const e of B.errors) qa.fail.push('page error: ' + e);
+    const qa = await runChecks(B, fmt);
 
     console.log(`\n${path.basename(file)}  ·  ${fmt.label} ${fmt.w}x${fmt.h}${brand ? '  ·  brand ' + (brand.name || brandRef) : ''}`);
     for (const m of qa.info) console.log('  ·    ' + m);

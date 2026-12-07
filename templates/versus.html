@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="ig-cover:format" content="reel">
+<!-- about: two things side by side with a VS badge. Comparisons, before/after, myth vs fact. -->
+<!--
+  Replace the two drawings and their one-word labels. The title asks the question the video answers.
+  Keep each side to one object: two busy halves read as noise at grid size.
+-->
+<style>
+  .title { position: absolute; top: 360px; left: 60px; right: 60px; text-align: center; font-size: 128px; z-index: 2; }
+  .side { position: absolute; top: 640px; width: 470px; height: 960px; border-radius: 44px; border: 10px solid #000; }
+  .left { left: 60px; background: var(--accent-2); }
+  .right { right: 60px; background: var(--accent); }
+  .art { position: absolute; top: 760px; width: 400px; height: 400px; }
+  .art.l { left: 95px; } .art.r { right: 95px; }
+  .label { position: absolute; top: 1330px; width: 470px; text-align: center; font-size: 112px; color: #fff; }
+  .label.l { left: 60px; } .label.r { right: 60px; color: #000; }
+  .vs { position: absolute; left: 400px; top: 1000px; width: 280px; height: 280px; border-radius: 50%; background: #000; border: 12px solid #fff;
+        display: flex; align-items: center; justify-content: center; color: #fff; font-size: 130px; }
+</style></head>
+<body>
+  <h1 class="title display upper stroke" data-role="title">Which one<br><span class="hl">wins?</span></h1>
+
+  <div class="side left"></div><div class="side right"></div>
+
+  <!-- LEFT subject: an old paper map -->
+  <svg class="art l" data-role="subject" id="left" viewBox="0 0 400 400">
+    <g stroke="#000" stroke-width="14" stroke-linejoin="round">
+      <path d="M30 70 L140 30 L260 70 L370 30 L370 330 L260 370 L140 330 L30 370 Z" fill="#f3e2b8"/>
+      <path d="M140 30 L140 330 M260 70 L260 370" fill="none"/>
+    </g>
+    <path d="M70 290 C 120 200, 200 260, 230 170 S 320 120, 330 90" fill="none" stroke="#c0392b" stroke-width="12" stroke-dasharray="22 16" stroke-linecap="round"/>
+  </svg>
+
+  <!-- RIGHT subject: a phone with a map pin -->
+  <svg class="art r" data-role="subject" id="right" viewBox="0 0 400 400">
+    <g stroke="#000" stroke-width="14" stroke-linejoin="round">
+      <rect x="95" y="10" width="210" height="380" rx="36" fill="#fff"/>
+      <rect x="120" y="55" width="160" height="270" rx="12" fill="#9fd3ff"/>
+      <path d="M200 110 c-38 0 -62 28 -62 60 c0 44 62 104 62 104 s62 -60 62 -104 c0 -32 -24 -60 -62 -60z" fill="#e74c3c"/>
+      <circle cx="200" cy="170" r="20" fill="#fff"/>
+    </g>
+  </svg>
+
+  <div class="label l display upper stroke" data-role="badge" id="left-label">Old</div>
+  <div class="label r display upper" data-role="badge" id="right-label">New</div>
+  <div class="vs display" data-role="badge" id="vs">VS</div>
+</body></html>

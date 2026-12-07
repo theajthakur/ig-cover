@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="ig-cover:format" content="reel">
+<!-- about: a drawn scene under a short question, with a giant "?" behind it. Why/how/what-if explainers. -->
+<!--
+  This sample is in Hindi to show non-Latin titles: any script works if a font for it is installed or set in the brand.
+  Set <html lang> to the title's language so the browser picks the right font.
+-->
+<style>
+  body { background: linear-gradient(180deg, #0b2440 0%, #123a63 55%, #0d2a48 100%); }
+  .qmark { position: absolute; left: 0; right: 0; top: 520px; text-align: center; font: 900 1150px/1 var(--font-display);
+           color: var(--accent); opacity: .16; }
+  .title { position: absolute; top: 330px; left: 60px; right: 60px; text-align: center; font-size: 168px; line-height: 1.12; }
+  .subject { position: absolute; left: 80px; top: 870px; width: 920px; height: 671px; }
+</style></head>
+<body>
+  <div class="qmark" aria-hidden="true">?</div>
+  <h1 class="title display stroke" data-role="title">इतनी झीलें<br><span class="hl">क्यों?</span></h1>
+
+  <!-- SUBJECT: mountains holding three lakes -->
+  <svg class="subject" data-role="subject" viewBox="0 0 960 700">
+    <g stroke="#000" stroke-width="14" stroke-linejoin="round">
+      <path d="M0 520 L190 170 L330 380 L480 90 L640 360 L770 200 L960 520 L960 700 L0 700 Z" fill="#3f7d4e"/>
+      <path d="M190 170 L240 262 L205 250 L170 290 Z M480 90 L545 210 L500 196 L455 230 L430 186 Z M770 200 L815 282 L780 270 L748 300 Z" fill="#fff" stroke-width="10"/>
+      <ellipse cx="250" cy="560" rx="170" ry="60" fill="#38b6ff"/>
+      <ellipse cx="610" cy="590" rx="210" ry="70" fill="#38b6ff"/>
+      <ellipse cx="860" cy="545" rx="80" ry="34" fill="#38b6ff"/>
+    </g>
+    <g stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".85">
+      <path d="M170 552 h70 M290 572 h50 M540 582 h90 M670 604 h60"/>
+    </g>
+  </svg>
+</body></html>

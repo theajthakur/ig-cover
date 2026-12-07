@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="ig-cover:format" content="reel">
+<!-- about: one huge number with a 2-4 word kicker. Money, stats, counts, "X days". -->
+<!--
+  The number is the hook, so it gets the most space. Use the real number from the video, never a rounded-up one.
+  Number + kicker together are the title (both data-role="title"): 5 words at most.
+  Long numbers: shrink .num until it fits on one line (the check warns when it wraps).
+-->
+<style>
+  body { background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--accent) 18%, var(--bg)) 100%); }
+  .num { position: absolute; top: 340px; left: 60px; right: 60px; text-align: center; font-size: 360px; color: var(--accent);
+         white-space: nowrap; --stroke-w: 16px; }
+  .kicker { position: absolute; top: 720px; left: 60px; right: 60px; text-align: center; font-size: 104px; line-height: 1.05; }
+  .subject { position: absolute; left: 240px; top: 1040px; width: 600px; height: 540px; }
+</style></head>
+<body>
+  <h1 class="num display upper stroke shadow" data-role="title" id="number">93%</h1>
+  <h2 class="kicker display upper stroke" data-role="title" id="kicker">of people<br>miss this</h2>
+
+  <!-- SUBJECT: a rising bar chart with an arrow -->
+  <svg class="subject" data-role="subject" viewBox="0 0 600 560">
+    <g stroke="#000" stroke-width="14" stroke-linejoin="round">
+      <rect x="40" y="380" width="110" height="160" rx="10" fill="#fff"/>
+      <rect x="185" y="290" width="110" height="250" rx="10" fill="#fff"/>
+      <rect x="330" y="170" width="110" height="370" rx="10" fill="#fff"/>
+      <rect x="475" y="40" width="110" height="500" rx="10" style="fill:var(--accent)"/>
+    </g>
+    <path d="M40 330 L240 220 L330 250 L520 40" fill="none" style="stroke:var(--accent-2)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M440 40 L540 20 L520 120" fill="none" style="stroke:var(--accent-2)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="ig-cover:format" content="yt">
+<!-- about: YouTube 16:9 thumbnail, title on the left, subject on the right, clear of the timestamp. -->
+<!--
+  YouTube shows this as small as 168 px wide in the sidebar: 2-4 words, huge, and one subject.
+  Keep everything out of the bottom-right corner where YouTube draws the video length.
+-->
+<style>
+  body { background: radial-gradient(circle at 78% 45%, color-mix(in srgb, var(--accent) 35%, var(--bg)) 0, var(--bg) 60%); }
+  .title { position: absolute; left: 60px; top: 205px; width: 760px; font-size: 112px; white-space: nowrap; }
+  .title .l2 { display: inline-block; margin-top: 18px; }
+  .subject { position: absolute; left: 830px; top: 160px; width: 380px; height: 395px; }
+</style></head>
+<body>
+  <h1 class="title display upper stroke" data-role="title">30 days<br><span class="l2 pill" style="-webkit-text-stroke:0">no sugar</span></h1>
+
+  <!-- SUBJECT: a calendar page with a big tick -->
+  <svg class="subject" data-role="subject" viewBox="0 0 500 520">
+    <g stroke="#000" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="30" y="60" width="440" height="440" rx="40" fill="#fff"/>
+      <path d="M30 100 a40 40 0 0 1 40 -40 h360 a40 40 0 0 1 40 40 v70 h-440z" style="fill:var(--accent-2)"/>
+      <path d="M140 20 v80 M360 20 v80" fill="none"/>
+    </g>
+    <text x="250" y="420" text-anchor="middle" style="font: 900 230px var(--font-display); fill: var(--bg)">30</text>
+    <path d="M300 300 l60 60 l110 -140" fill="none" stroke="#1fa64a" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</body></html>
